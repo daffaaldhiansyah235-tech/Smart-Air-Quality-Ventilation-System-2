@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Air Quality | Real-Time Monitoring</title>
+  <meta name="description" content="Dashboard monitoring real-time Smart Air Quality Ventilation System berbasis ESP32 dan Blynk.">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#07111f;--panel:#102137;--panel2:#142a43;--text:#edf5ff;--muted:#a9bbcf;--cyan:#48d6d2;--blue:#65a8ff;--line:#ffffff18}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Arial,sans-serif;line-height:1.6}
+    .wrap{width:min(1120px,92%);margin:auto}header{border-bottom:1px solid var(--line);background:#07111fee;position:sticky;top:0;z-index:5;backdrop-filter:blur(10px)}
+    nav{min-height:68px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:800}.brand span{display:inline-grid;place-items:center;background:linear-gradient(120deg,var(--cyan),var(--blue));color:#07111f;border-radius:10px;width:34px;height:34px;margin-right:8px}
+    nav a{color:var(--muted);text-decoration:none;margin-left:18px;font-size:.92rem}.hero{padding:55px 0 35px;background:radial-gradient(ellipse at 80% 10%,#48d6d622,transparent 38%)}
+    .eyebrow{color:var(--cyan);font-weight:800;letter-spacing:1.6px;font-size:.78rem}h1{font-size:clamp(2.2rem,5vw,3.8rem);line-height:1.12;letter-spacing:-1px;margin:12px 0}.gradient{background:linear-gradient(90deg,var(--cyan),var(--blue));color:transparent;background-clip:text}
+    p{color:var(--muted)}section{padding:30px 0}.heading{margin-bottom:18px}.heading h2{margin:0;font-size:1.7rem}.heading p{margin:5px 0}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:19px;min-width:0}
+    .metric-label{color:var(--muted);font-size:.88rem}.metric{font-size:2.15rem;font-weight:800;line-height:1.3;margin:7px 0}.unit{font-size:.85rem;color:var(--muted);font-weight:500}
+    .pill{display:inline-flex;align-items:center;gap:7px;border-radius:30px;padding:5px 10px;background:#ffffff10;color:var(--muted);font-size:.82rem;font-weight:700}.dot{width:8px;height:8px;border-radius:50%;background:#8493a6}
+    .online{color:#8ce8b2;background:#8ce8b21a}.online .dot{background:#55d98b}.offline{color:#ffb4a9;background:#ff88771a}.offline .dot{background:#ff7766}
+    .charts{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.chart-card{min-height:300px}.chart-wrap{height:230px;position:relative}
+    .chart-title{font-weight:750;margin-bottom:12px}.percent-box{display:flex;align-items:center;gap:20px;min-height:230px}.percent-box canvas{max-width:190px;max-height:190px}.percent-caption{font-size:2rem;font-weight:800}.small{font-size:.82rem;color:var(--muted)}
+    .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer;font-weight:700}button:hover{border-color:var(--cyan)}
+    .notice{border:1px solid #48d6d244;background:#48d6d20d;border-radius:14px;padding:15px;color:var(--muted);margin-top:15px}.notice strong{color:var(--text)}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two h3{margin-top:0}ul{color:var(--muted);padding-left:20px}
+    footer{border-top:1px solid var(--line);margin-top:35px;padding:24px 0;color:var(--muted);font-size:.88rem}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}}
+    @media(max-width:540px){nav a{margin-left:8px;font-size:.8rem}.grid{grid-template-columns:1fr 1fr}.metric{font-size:1.7rem}.percent-box{flex-direction:column;align-items:flex-start;gap:8px}.two{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header><nav class="wrap"><div class="brand"><span>SA</span>Smart Air Quality</div><div><a href="#monitoring">Monitoring</a><a href="#tentang">Tentang</a></div></nav></header>
+<main>
+  <div class="hero"><div class="wrap">
+    <div class="eyebrow">PROYEK INTERNET OF THINGS (IoT)</div>
+    <h1>Smart Air Quality<br><span class="gradient">Ventilation System</span></h1>
+    <p>Dashboard pemantauan kondisi udara secara real-time menggunakan ESP32, sensor MQ-135, relay, dan kipas DC. Data dibaca dari Blynk Cloud.</p>
+  </div></div>
+
+  <section id="monitoring"><div class="wrap">
+    <div class="heading"><h2>Monitoring Real-Time</h2><p>Data diperbarui otomatis setiap 5 detik.</p></div>
+    <div class="grid">
+      <div class="card"><div class="metric-label">Nilai Sensor MQ-135</div><div class="metric" id="mqValue">--</div><div class="small">ADC · V0</div></div>
+      <div class="card"><div class="metric-label">Indikator Relatif</div><div class="metric" id="percentValue">--<span class="unit">%</span></div><div class="small">Normalisasi ADC 0–4095</div></div>
+      <div class="card"><div class="metric-label">Status Kipas</div><div class="metric" id="fanValue">--</div><span class="pill" id="fanPill"><i class="dot"></i><span id="fanText">Menunggu data</span></span></div>
+      <div class="card"><div class="metric-label">Status ESP32</div><div class="metric" style="font-size:1.45rem" id="deviceValue">MENUNGGU</div><span class="pill" id="devicePill"><i class="dot"></i><span id="deviceText">Belum diperiksa</span></span></div>
+    </div>
+    <div class="charts" style="margin-top:14px">
+      <div class="card chart-card"><div class="chart-title">Grafik Perubahan Nilai MQ-135</div><div class="chart-wrap"><canvas id="lineChart"></canvas></div><div class="small">Menampilkan hingga 30 pembacaan terakhir selama halaman terbuka.</div></div>
+      <div class="card chart-card"><div class="chart-title">Diagram Persentase Pembacaan</div><div class="percent-box"><canvas id="doughnutChart"></canvas><div><div class="percent-caption" id="percentCaption">--%</div><div class="small">Persentase relatif dari rentang ADC 0–4095.</div></div></div></div>
+    </div>
+    <div class="actions"><button id="refreshBtn">Perbarui sekarang</button><span class="small" id="lastUpdate">Belum ada data terbaru</span></div>
+    <div class="notice" id="message"><strong>Status:</strong> Menunggu koneksi ke backend monitoring.</div>
+  </div></section>
+
+  <section id="tentang"><div class="wrap">
+    <div class="heading"><h2>Informasi Proyek</h2><p>Komponen dan alur kerja sistem ventilasi otomatis.</p></div>
+    <div class="two">
+      <div class="card"><h3>Komponen utama</h3><ul><li>ESP32 DevKit V1</li><li>Sensor MQ-135</li><li>Relay 1 channel 5V</li><li>Kipas DC 5V</li><li>Blynk IoT dan jaringan Wi-Fi</li></ul></div>
+      <div class="card"><h3>Alur kerja</h3><ul><li>MQ-135 mengirim pembacaan analog ke GPIO34 melalui pembagi tegangan.</li><li>ESP32 membandingkan nilai sensor dengan ambang program.</li><li>GPIO26 mengendalikan relay dan kipas.</li><li>Nilai sensor dikirim ke V0 dan status kipas ke V1 pada Blynk.</li></ul></div>
+    </div>
+    <div class="notice"><strong>Catatan penting:</strong> persentase pada dashboard adalah nilai ADC dibagi 4095 × 100. Ini hanya indikator relatif untuk visualisasi, bukan persentase kualitas udara, AQI, atau konsentrasi ppm yang telah dikalibrasi. Sensor MQ-135 memerlukan pemanasan dan kalibrasi untuk pengukuran yang lebih bermakna.</div>
+    <p class="small">Identitas: [Nama] · [NIM] · Teknik Mesin · Universitas Majalengka</p>
+  </div></section>
+</main>
+<footer><div class="wrap">© <span id="year"></span> Smart Air Quality Ventilation System · Tugas IoT</div></footer>
+
+<script>
+/*
+  GANTI URL_BACKEND DENGAN URL CLOUDFLARE WORKER KAMU.
+  Jangan pernah menaruh Auth Token Blynk di file ini / repository GitHub.
+*/
+const URL_BACKEND = "GANTI_URL_CLOUDFLARE_WORKER";
+
+const mqEl = document.getElementById("mqValue");
+const percentEl = document.getElementById("percentValue");
+const fanEl = document.getElementById("fanValue");
+const deviceEl = document.getElementById("deviceValue");
+const messageEl = document.getElementById("message");
+const labels = [], values = [];
+let lineChart, doughnutChart;
+
+function initCharts() {
+  lineChart = new Chart(document.getElementById("lineChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "ADC MQ-135", data: values, borderColor: "#48d6d2",
+      backgroundColor: "rgba(72,214,210,.12)", fill: true, tension: .3, pointRadius: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false,
+      scales: { y: { min: 0, max: 4095, ticks: { color: "#a9bbcf" }, grid: { color: "#ffffff15" } },
+        x: { ticks: { color: "#a9bbcf", maxTicksLimit: 7 }, grid: { display: false } } },
+      plugins: { legend: { labels: { color: "#edf5ff" } } } }
+  });
+  doughnutChart = new Chart(document.getElementById("doughnutChart"), {
+    type: "doughnut",
+    data: { labels: ["Nilai terbaca", "Sisa rentang ADC"], datasets: [{ data: [0, 100],
+      backgroundColor: ["#48d6d2", "#263b52"], borderWidth: 0 }] },
+    options: { cutout: "75%", plugins: { legend: { display: false }, tooltip: { enabled: true } } }
+  });
+}
+
+function setPill(id, ok, text) {
+  const el = document.getElementById(id);
+  el.className = "pill " + (ok ? "online" : "offline");
+  el.querySelector("span").textContent = text;
+}
+
+async function updateDashboard() {
+  if (URL_BACKEND.startsWith("GANTI_")) {
+    messageEl.innerHTML = "<strong>Belum dikonfigurasi:</strong> isi URL Cloudflare Worker pada variabel URL_BACKEND.";
+    return;
+  }
+  try {
+    const response = await fetch(URL_BACKEND, { cache: "no-store" });
+    if (!response.ok) throw new Error("Backend HTTP " + response.status);
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+
+    const mq = Number(data.v0);
+    const fan = Number(data.v1);
+    if (!Number.isFinite(mq) || !Number.isFinite(fan)) {
+      throw new Error("Nilai V0 atau V1 kosong/bukan angka. Periksa Datastream Blynk.");
+    }
+
+    const safeMq = Math.max(0, Math.min(4095, mq));
+    const percent = Math.round((safeMq / 4095) * 100);
+    mqEl.textContent = Math.round(mq);
+    percentEl.innerHTML = percent + '<span class="unit">%</span>';
+    document.getElementById("percentCaption").textContent = percent + "%";
+
+    fanEl.textContent = fan === 1 ? "ON" : fan === 0 ? "OFF" : String(data.v1);
+    setPill("fanPill", fan === 1, fan === 1 ? "Kipas menyala" : fan === 0 ? "Kipas mati" : "Nilai tidak dikenal");
+
+    const connected = data.deviceConnected === true || data.deviceConnected === "true";
+    deviceEl.textContent = connected ? "ONLINE" : "OFFLINE";
+    setPill("devicePill", connected, connected ? "ESP32 terhubung" : "ESP32 tidak terhubung");
+
+    const time = new Date().toLocaleTimeString("id-ID");
+    labels.push(time); values.push(Math.round(mq));
+    if (labels.length > 30) { labels.shift(); values.shift(); }
+    lineChart.update();
+    doughnutChart.data.datasets[0].data = [percent, 100 - percent];
+    doughnutChart.update();
+
+    document.getElementById("lastUpdate").textContent = "Pembaruan terakhir: " + time;
+    messageEl.innerHTML = "<strong>Berhasil:</strong> data monitoring diterima dari Blynk Cloud.";
+  } catch (error) {
+    messageEl.innerHTML = '<strong>Gagal mengambil data:</strong> ' + error.message;
+  }
+}
+
+document.getElementById("refreshBtn").addEventListener("click", updateDashboard);
+document.getElementById("year").textContent = new Date().getFullYear();
+initCharts();
+updateDashboard();
+setInterval(updateDashboard, 5000);
+</script>
+</body>
+</html>
